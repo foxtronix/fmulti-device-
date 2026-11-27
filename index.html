@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Power & Fridge</title>
+<style>
+  body{font-family:-apple-system,sans-serif;background:#111;color:#eee;margin:0;padding:16px}
+  h1{font-size:22px;margin:0 0 12px}
+  .card{background:#1e1e1e;border-radius:14px;padding:14px;margin-bottom:14px}
+  .card h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:#2a2a2a;border-radius:10px;padding:10px}
+  .lbl{font-size:12px;color:#aaa}
+  .val{font-size:26px;font-weight:600}
+  button{background:#0a84ff;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:15px}
+  .st{font-size:12px;color:#aaa;margin-top:8px}
+  .ok{color:#30d158}
+</style>
+</head>
+<body>
+<h1>Car Power & Fridge</h1>
+
+<div class="card">
+  <h2>National Luna Battery <button id="nlBtn">Connect</button></h2>
+  <div class="grid">
+    <div class="tile"><div class="lbl">Main battery</div><div class="val" id="VM">--</div></div>
+    <div class="tile"><div class="lbl">Auxiliary</div><div class="val" id="VA">--</div></div>
+    <div class="tile"><div class="lbl">Charge current</div><div class="val" id="IM">--</div></div>
+    <div class="tile"><div class="lbl">Load current</div><div class="val" id="IK">--</div></div>
+    <div class="tile"><div class="lbl">Net (in − out)</div><div class="val" id="NET">--</div></div>
+    <div class="tile"><div class="lbl">Low cut-off (VS)</div><div class="val" id="VS">--</div></div>
+  </div>
+  <div class="st" id="nlSt">Not connected</div>
+</div>
+
+<div class="card">
+  <h2>ICECO Fridge <button id="icBtn">Connect</button></h2>
+  <div class="grid">
+    <div class="tile"><div class="lbl">Left zone</div><div class="val" id="LC">--</div></div>
+    <div class="tile"><div class="lbl">Right zone</div><div class="val" id="RC">--</div></div>
+    <div class="tile"><div class="lbl">Left set</div><div class="val" id="LS">--</div></div>
+    <div class="tile"><div class="lbl">Right set</div><div class="val" id="RS">--</div></div>
+    <div class="tile"><div class="lbl">Fridge voltage</div><div class="val" id="FV">--</div></div>
+    <div class="tile"><div class="lbl">Mode / Power</div><div class="val" id="FM">--</div></div>
+  </div>
+  <div class="st" id="icSt">Not connected</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const dec = new TextDecoder();
+const vals = {};
+
+const NL_SVC = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
+const NL_TX  = '49535343-1e4d-4bd9-ba61-23c647249616';
+let nlBuf = '';
+
+function nlLine(line){
+  const m = line.trim().match(/^([A-Z]{2})\s*(.+)$/);
+  if(!m) return;
+  const [ , code, v] = m;
+  vals[code] = v;
+  const units = {VM:' V', VA:' V', IM:' A', IK:' A', VS:' V'};
+  if($(code)) $(code).textContent = v + (units[code]||'');
+  if(vals.IM && vals.IK){
+    const net = (parseFloat(vals.IM) - parseFloat(vals.IK)).toFixed(1);
+    $('NET').textContent = (net > 0 ? '+' : '') + net + ' A';
+  }
+  $('nlSt').innerHTML = '<span class="ok">Live</span> · ' + new Date().toLocaleTimeString();
+}
+
+$('nlBtn').onclick = async () => {
+  try{
+    const dev = await navigator.bluetooth.requestDevice({
+      filters:[{namePrefix:'NL'}], optionalServices:[NL_SVC]});
+    $('nlSt').textContent = 'Connecting…';
+    dev.addEventListener('gattserverdisconnected', () => $('nlSt').textContent = 'Disconnected');
+    const srv = await (await dev.gatt.connect()).getPrimaryService(NL_SVC);
+    const ch = await srv.getCharacteristic(NL_TX);
+    ch.addEventListener('characteristicvaluechanged', e => {
+      nlBuf += dec.decode(e.target.value);
+      const parts = nlBuf.split('\r');
+      nlBuf = parts.pop();
+      parts.forEach(nlLine);
+    });
+    await ch.startNotifications();
+    $('nlSt').textContent = 'Connected, waiting for data…';
+  }catch(err){ $('nlSt').textContent = 'Error: ' + err.message; }
+};
+
+const IC_SVC = 0xfff0, IC_RX = 0xfff4;
+let icBuf = '';
+
+function icFrame(f){
+  const m = f.match(/\/S00\/0L\/([^\n\r]+)/);
+  if(!m) return false;
+  const p = m[1].split(',');
+  if(p.length < 10) return false;
+  const u = p[2] === '002' || p[2] === '2' ? '°F' : '°C';
+  const n = s => parseInt(s, 10);
+  $('LC').textContent = n(p[3]) + u;
+  $('RC').textContent = n(p[4]) + u;
+  $('LS').textContent = n(p[5]) + u;
+  $('RS').textContent = n(p[6]) + u;
+  const v = parseFloat(p[8]);
+  $('FV').textContent = (v > 100 ? v/10 : v).toFixed(1) + ' V';
+  $('FM').textContent = (n(p[9]) === 2 ? 'MAX' : 'ECO') + ' / ' + (n(p[1]) ? 'On' : 'Off');
+  $('icSt').innerHTML = '<span class="ok">Live</span> · ' + new Date().toLocaleTimeString();
+  return true;
+}
+
+$('icBtn').onclick = async () => {
+  try{
+    const dev = await navigator.bluetooth.requestDevice({
+      acceptAllDevices:true, optionalServices:[IC_SVC]});
+    $('icSt').textContent = 'Connecting…';
+    dev.addEventListener('gattserverdisconnected', () => $('icSt').textContent = 'Disconnected');
+    const srv = await (await dev.gatt.connect()).getPrimaryService(IC_SVC);
+    const ch = await srv.getCharacteristic(IC_RX);
+    ch.addEventListener('characteristicvaluechanged', e => {
+      icBuf += dec.decode(e.target.value);
+      if(icFrame(icBuf)) icBuf = '';
+      else if(icBuf.length > 300) { $('icSt').textContent = 'Unknown data: ' + icBuf.slice(0,80); icBuf = ''; }
+    });
+    await ch.startNotifications();
+    $('icSt').textContent = 'Connected, status comes every 15–30 s…';
+  }catch(err){ $('icSt').textContent = 'Error: ' + err.message; }
+};
+</script>
+</body>
+</html>
