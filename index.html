@@ -1,132 +1,178 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car Power & Fridge</title>
 <style>
-  body{font-family:-apple-system,sans-serif;background:#111;color:#eee;margin:0;padding:16px}
-  h1{font-size:22px;margin:0 0 12px}
-  .card{background:#1e1e1e;border-radius:14px;padding:14px;margin-bottom:14px}
-  .card h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .tile{background:#2a2a2a;border-radius:10px;padding:10px}
-  .lbl{font-size:12px;color:#aaa}
-  .val{font-size:26px;font-weight:600}
-  button{background:#0a84ff;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:15px}
-  .st{font-size:12px;color:#aaa;margin-top:8px}
-  .ok{color:#30d158}
+body{margin:0;padding:16px;background:#111;color:#eee;font-family:-apple-system,system-ui,sans-serif}
+h1{font-size:26px;margin:8px 0 16px}
+.card{background:#1c1c1e;border-radius:18px;padding:16px;margin-bottom:16px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.head h2{margin:0;font-size:20px}
+button{background:#0a84ff;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{background:#2a2a2c;border-radius:12px;padding:12px}
+.lbl{color:#aaa;font-size:14px}
+.val{font-size:24px;font-weight:600;margin-top:6px}
+.status{color:#aaa;font-size:14px;margin-top:12px;word-break:break-all}
+.hide{display:none}
 </style>
 </head>
 <body>
-<h1>Car Power & Fridge</h1>
+<h1>Car Power &amp; Fridge</h1>
 
 <div class="card">
-  <h2>National Luna Battery <button id="nlBtn">Connect</button></h2>
+  <div class="head"><h2>National Luna Battery</h2><button id="nlBtn">Connect</button></div>
   <div class="grid">
-    <div class="tile"><div class="lbl">Main battery</div><div class="val" id="VM">--</div></div>
-    <div class="tile"><div class="lbl">Auxiliary</div><div class="val" id="VA">--</div></div>
-    <div class="tile"><div class="lbl">Charge current</div><div class="val" id="IM">--</div></div>
-    <div class="tile"><div class="lbl">Load current</div><div class="val" id="IK">--</div></div>
-    <div class="tile"><div class="lbl">Net (in − out)</div><div class="val" id="NET">--</div></div>
-    <div class="tile"><div class="lbl">Low cut-off (VS)</div><div class="val" id="VS">--</div></div>
+    <div class="box"><div class="lbl">Main battery</div><div class="val" id="VM">--</div></div>
+    <div class="box"><div class="lbl">Auxiliary</div><div class="val" id="VA">--</div></div>
+    <div class="box"><div class="lbl">Charge current</div><div class="val" id="IM">--</div></div>
+    <div class="box"><div class="lbl">Load current</div><div class="val" id="IK">--</div></div>
+    <div class="box"><div class="lbl">Net (in − out)</div><div class="val" id="NET">--</div></div>
+    <div class="box"><div class="lbl">Low cut-off</div><div class="val" id="VS">--</div></div>
   </div>
-  <div class="st" id="nlSt">Not connected</div>
+  <div class="status" id="nlStatus">Not connected</div>
 </div>
 
 <div class="card">
-  <h2>ICECO Fridge <button id="icBtn">Connect</button></h2>
+  <div class="head"><h2>ICECO Fridge</h2><button id="fzBtn">Connect</button></div>
   <div class="grid">
-    <div class="tile"><div class="lbl">Left zone</div><div class="val" id="LC">--</div></div>
-    <div class="tile"><div class="lbl">Right zone</div><div class="val" id="RC">--</div></div>
-    <div class="tile"><div class="lbl">Left set</div><div class="val" id="LS">--</div></div>
-    <div class="tile"><div class="lbl">Right set</div><div class="val" id="RS">--</div></div>
-    <div class="tile"><div class="lbl">Fridge voltage</div><div class="val" id="FV">--</div></div>
-    <div class="tile"><div class="lbl">Mode / Power</div><div class="val" id="FM">--</div></div>
+    <div class="box"><div class="lbl">Fridge temp</div><div class="val" id="LT">--</div></div>
+    <div class="box"><div class="lbl">Set temp</div><div class="val" id="LS">--</div></div>
+    <div class="box hide" id="rtBox"><div class="lbl">Right zone</div><div class="val" id="RT">--</div></div>
+    <div class="box hide" id="rsBox"><div class="lbl">Right set</div><div class="val" id="RS">--</div></div>
+    <div class="box"><div class="lbl">Fridge voltage</div><div class="val" id="FV">--</div></div>
+    <div class="box"><div class="lbl">Power / Mode</div><div class="val" id="PM">--</div></div>
   </div>
-  <div class="st" id="icSt">Not connected</div>
+  <div class="status" id="fzStatus">Not connected</div>
 </div>
 
 <script>
+const NL_SERVICE = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
+const NL_NOTIFY  = '49535343-1e4d-4bd9-ba61-23c647249616';
+const FZ_SERVICE = '0000fff0-0000-1000-8000-00805f9b34fb';
+const FZ_NOTIFY  = '0000fff4-0000-1000-8000-00805f9b34fb';
+
 const $ = id => document.getElementById(id);
 const dec = new TextDecoder();
-const vals = {};
 
-const NL_SVC = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
-const NL_TX  = '49535343-1e4d-4bd9-ba61-23c647249616';
-let nlBuf = '';
-
-function nlLine(line){
-  const m = line.trim().match(/^([A-Z]{2})\s*(.+)$/);
-  if(!m) return;
-  const [ , code, v] = m;
-  vals[code] = v;
-  const units = {VM:' V', VA:' V', IM:' A', IK:' A', VS:' V'};
-  if($(code)) $(code).textContent = v + (units[code]||'');
-  if(vals.IM && vals.IK){
-    const net = (parseFloat(vals.IM) - parseFloat(vals.IK)).toFixed(1);
-    $('NET').textContent = (net > 0 ? '+' : '') + net + ' A';
-  }
-  $('nlSt').innerHTML = '<span class="ok">Live</span> · ' + new Date().toLocaleTimeString();
+function errText(e){
+  if (!e) return 'unknown error';
+  if (typeof e === 'string') return e;
+  return [e.name, e.message].filter(Boolean).join(': ') || String(e);
 }
+function setStatus(id, msg){ $(id).textContent = msg; }
 
-$('nlBtn').onclick = async () => {
-  try{
+// ---------- National Luna battery box ----------
+let nlBuf = '', nl = {};
+function nlLine(line){
+  const m = line.trim().match(/^([A-Z]{2})\s*(.*)$/);
+  if (!m) return;
+  const code = m[1], v = m[2].trim();
+  nl[code] = v;
+  if (code === 'VM' || code === 'VA' || code === 'VS') $(code).textContent = v + ' V';
+  if (code === 'IM' || code === 'IK') $(code).textContent = v + ' A';
+  if (nl.IM !== undefined && nl.IK !== undefined) {
+    const net = parseFloat(nl.IM) - parseFloat(nl.IK);
+    if (!isNaN(net)) $('NET').textContent = (net >= 0 ? '+' : '') + net.toFixed(1) + ' A';
+  }
+  setStatus('nlStatus', 'Connected · last update ' + new Date().toLocaleTimeString());
+}
+async function connectNL(){
+  try {
+    if (!navigator.bluetooth) throw 'Bluetooth not available. Open this page in Bluefy.';
+    setStatus('nlStatus', 'Choose NL Pack 908…');
     const dev = await navigator.bluetooth.requestDevice({
-      filters:[{namePrefix:'NL'}], optionalServices:[NL_SVC]});
-    $('nlSt').textContent = 'Connecting…';
-    dev.addEventListener('gattserverdisconnected', () => $('nlSt').textContent = 'Disconnected');
-    const srv = await (await dev.gatt.connect()).getPrimaryService(NL_SVC);
-    const ch = await srv.getCharacteristic(NL_TX);
-    ch.addEventListener('characteristicvaluechanged', e => {
-      nlBuf += dec.decode(e.target.value);
-      const parts = nlBuf.split('\r');
+      filters: [{ namePrefix: 'NL' }],
+      optionalServices: [NL_SERVICE]
+    });
+    dev.addEventListener('gattserverdisconnected', () => setStatus('nlStatus', 'Disconnected'));
+    setStatus('nlStatus', 'Connecting…');
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(NL_SERVICE);
+    const ch = await svc.getCharacteristic(NL_NOTIFY);
+    ch.addEventListener('characteristicvaluechanged', ev => {
+      nlBuf += dec.decode(ev.target.value);
+      const parts = nlBuf.split(/[\r\n]/);
       nlBuf = parts.pop();
       parts.forEach(nlLine);
     });
     await ch.startNotifications();
-    $('nlSt').textContent = 'Connected, waiting for data…';
-  }catch(err){ $('nlSt').textContent = 'Error: ' + err.message; }
-};
-
-const IC_SVC = 0xfff0, IC_RX = 0xfff4;
-let icBuf = '';
-
-function icFrame(f){
-  const m = f.match(/\/S00\/0L\/([^\n\r]+)/);
-  if(!m) return false;
-  const p = m[1].split(',');
-  if(p.length < 10) return false;
-  const u = p[2] === '002' || p[2] === '2' ? '°F' : '°C';
-  const n = s => parseInt(s, 10);
-  $('LC').textContent = n(p[3]) + u;
-  $('RC').textContent = n(p[4]) + u;
-  $('LS').textContent = n(p[5]) + u;
-  $('RS').textContent = n(p[6]) + u;
-  const v = parseFloat(p[8]);
-  $('FV').textContent = (v > 100 ? v/10 : v).toFixed(1) + ' V';
-  $('FM').textContent = (n(p[9]) === 2 ? 'MAX' : 'ECO') + ' / ' + (n(p[1]) ? 'On' : 'Off');
-  $('icSt').innerHTML = '<span class="ok">Live</span> · ' + new Date().toLocaleTimeString();
-  return true;
+    setStatus('nlStatus', 'Connected, waiting for data…');
+  } catch (e) {
+    setStatus('nlStatus', 'Error: ' + errText(e));
+  }
 }
 
-$('icBtn').onclick = async () => {
-  try{
+// ---------- ICECO fridge ----------
+let fzBuf = '', fzTimer = null;
+const num = s => parseInt(s, 10);
+const deg = (v, unit) => isNaN(v) ? '--' : v + (unit === 2 ? ' °F' : ' °C');
+function fzLine(line){
+  line = line.trim();
+  if (!line) return;
+  let f;
+  if (line.startsWith('/S00/0L/')) {
+    f = line.slice(8).split(',');
+    const zones = num(f[0]), unit = num(f[2]);
+    $('LT').textContent = deg(num(f[3]), unit);
+    $('LS').textContent = deg(num(f[5]), 1);
+    if (zones === 2) {
+      $('rtBox').classList.remove('hide'); $('rsBox').classList.remove('hide');
+      $('RT').textContent = deg(num(f[4]), unit);
+      $('RS').textContent = deg(num(f[6]), 1);
+    }
+    $('FV').textContent = (num(f[8]) / 10).toFixed(1) + ' V';
+    $('PM').textContent = (num(f[1]) ? 'On' : 'Standby') + ' · ' + (num(f[9]) === 2 ? 'MAX' : 'ECO');
+  } else if (line.startsWith('/S00/U/')) {
+    f = line.slice(7).split(',');
+    const unit = num(f[2]);
+    $('LT').textContent = deg(num(f[3]), unit);
+    if (num(f[0]) === 2) { $('rtBox').classList.remove('hide'); $('RT').textContent = deg(num(f[4]), unit); }
+  } else if (line.startsWith(',')) {
+    f = line.slice(1).split(',');
+    $('LS').textContent = deg(num(f[0]), 1);
+    $('FV').textContent = (num(f[3]) / 10).toFixed(1) + ' V';
+    $('PM').textContent = num(f[4]) ? 'On' : 'Off';
+  } else {
+    setStatus('fzStatus', 'Unknown data: ' + line);
+    return;
+  }
+  setStatus('fzStatus', 'Connected · last update ' + new Date().toLocaleTimeString());
+}
+async function connectFZ(){
+  try {
+    if (!navigator.bluetooth) throw 'Bluetooth not available. Open this page in Bluefy.';
+    setStatus('fzStatus', 'Choose the fridge (may show as SimpleBLEPeripheral)…');
     const dev = await navigator.bluetooth.requestDevice({
-      acceptAllDevices:true, optionalServices:[IC_SVC]});
-    $('icSt').textContent = 'Connecting…';
-    dev.addEventListener('gattserverdisconnected', () => $('icSt').textContent = 'Disconnected');
-    const srv = await (await dev.gatt.connect()).getPrimaryService(IC_SVC);
-    const ch = await srv.getCharacteristic(IC_RX);
-    ch.addEventListener('characteristicvaluechanged', e => {
-      icBuf += dec.decode(e.target.value);
-      if(icFrame(icBuf)) icBuf = '';
-      else if(icBuf.length > 300) { $('icSt').textContent = 'Unknown data: ' + icBuf.slice(0,80); icBuf = ''; }
+      acceptAllDevices: true,
+      optionalServices: [FZ_SERVICE]
+    });
+    dev.addEventListener('gattserverdisconnected', () => {
+      clearInterval(fzTimer); setStatus('fzStatus', 'Disconnected');
+    });
+    setStatus('fzStatus', 'Connecting…');
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(FZ_SERVICE);
+    const ch = await svc.getCharacteristic(FZ_NOTIFY);
+    ch.addEventListener('characteristicvaluechanged', ev => {
+      fzBuf += dec.decode(ev.target.value);
+      const parts = fzBuf.split(/[\r\n]/);
+      fzBuf = parts.pop();
+      parts.forEach(fzLine);
     });
     await ch.startNotifications();
-    $('icSt').textContent = 'Connected, status comes every 15–30 s…';
-  }catch(err){ $('icSt').textContent = 'Error: ' + err.message; }
-};
+    clearInterval(fzTimer);
+    fzTimer = setInterval(() => { ch.readValue().catch(() => {}); }, 5000);
+    setStatus('fzStatus', 'Connected, waiting for data (up to 30 s)…');
+  } catch (e) {
+    setStatus('fzStatus', 'Error: ' + errText(e));
+  }
+}
+
+$('nlBtn').onclick = connectNL;
+$('fzBtn').onclick = connectFZ;
 </script>
 </body>
 </html>
