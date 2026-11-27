@@ -113,8 +113,8 @@ function fzLine(line){
   line = line.trim();
   if (!line) return;
   let f;
-  if (line.startsWith('/S00/0L/')) {
-    f = line.slice(8).split(',');
+  if (/^\/S00\/(0L|K)\//.test(line)) {
+    f = line.replace(/^\/S00\/[^/]+\//, '').split(',');
     const zones = num(f[0]), unit = num(f[2]);
     $('LT').textContent = deg(num(f[3]), unit);
     $('LS').textContent = deg(num(f[5]), 1);
@@ -124,55 +124,4 @@ function fzLine(line){
       $('RS').textContent = deg(num(f[6]), 1);
     }
     $('FV').textContent = (num(f[8]) / 10).toFixed(1) + ' V';
-    $('PM').textContent = (num(f[1]) ? 'On' : 'Standby') + ' · ' + (num(f[9]) === 2 ? 'MAX' : 'ECO');
-  } else if (line.startsWith('/S00/U/')) {
-    f = line.slice(7).split(',');
-    const unit = num(f[2]);
-    $('LT').textContent = deg(num(f[3]), unit);
-    if (num(f[0]) === 2) { $('rtBox').classList.remove('hide'); $('RT').textContent = deg(num(f[4]), unit); }
-  } else if (line.startsWith(',')) {
-    f = line.slice(1).split(',');
-    $('LS').textContent = deg(num(f[0]), 1);
-    $('FV').textContent = (num(f[3]) / 10).toFixed(1) + ' V';
-    $('PM').textContent = num(f[4]) ? 'On' : 'Off';
-  } else {
-    setStatus('fzStatus', 'Unknown data: ' + line);
-    return;
-  }
-  setStatus('fzStatus', 'Connected · last update ' + new Date().toLocaleTimeString());
-}
-async function connectFZ(){
-  try {
-    if (!navigator.bluetooth) throw 'Bluetooth not available. Open this page in Bluefy.';
-    setStatus('fzStatus', 'Choose the fridge (may show as SimpleBLEPeripheral)…');
-    const dev = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: [FZ_SERVICE]
-    });
-    dev.addEventListener('gattserverdisconnected', () => {
-      clearInterval(fzTimer); setStatus('fzStatus', 'Disconnected');
-    });
-    setStatus('fzStatus', 'Connecting…');
-    const server = await dev.gatt.connect();
-    const svc = await server.getPrimaryService(FZ_SERVICE);
-    const ch = await svc.getCharacteristic(FZ_NOTIFY);
-    ch.addEventListener('characteristicvaluechanged', ev => {
-      fzBuf += dec.decode(ev.target.value);
-      const parts = fzBuf.split(/[\r\n]/);
-      fzBuf = parts.pop();
-      parts.forEach(fzLine);
-    });
-    await ch.startNotifications();
-    clearInterval(fzTimer);
-    fzTimer = setInterval(() => { ch.readValue().catch(() => {}); }, 5000);
-    setStatus('fzStatus', 'Connected, waiting for data (up to 30 s)…');
-  } catch (e) {
-    setStatus('fzStatus', 'Error: ' + errText(e));
-  }
-}
-
-$('nlBtn').onclick = connectNL;
-$('fzBtn').onclick = connectFZ;
-</script>
-</body>
-</html>
+    
